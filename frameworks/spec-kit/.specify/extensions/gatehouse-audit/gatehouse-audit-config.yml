@@ -1,0 +1,11 @@
+# gatehouse-audit project configuration (version-controlled, protected path).
+# Paths are relative to the repository root.
+
+# Shared, framework-agnostic policy (same file AI-DLC and CI use).
+policy_file: .ai-governance/policy.yaml
+
+# Shared deterministic guard the extension delegates to.
+guard_script: .ai-governance/hooks/pre-write-guard.sh
+
+# Base branch for the post-implementation diff check.
+base_ref: origin/main

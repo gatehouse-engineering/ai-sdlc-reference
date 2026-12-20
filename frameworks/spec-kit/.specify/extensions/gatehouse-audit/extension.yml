@@ -1,0 +1,49 @@
+schema_version: "1.0"
+
+extension:
+  id: "gatehouse-audit"
+  name: "Gatehouse Audit"
+  version: "0.1.0"
+  description: "Deterministic policy check before and after /speckit-implement, backed by the shared .ai-governance guard."
+  category: "process"
+  effect: "read-only"
+  author: "Gatehouse Engineering"
+  repository: "https://github.com/gatehouse-engineering/ai-sdlc-reference"
+  license: "MIT"
+  homepage: "https://github.com/gatehouse-engineering/ai-sdlc-reference"
+
+requires:
+  # Authored against Spec Kit main (1.5.x) in Dec 2026. Re-test on upgrade.
+  speckit_version: ">=1.5.0"
+  commands:
+    - "speckit.tasks"
+    - "speckit.implement"
+
+provides:
+  commands:
+    - name: "speckit.gatehouse-audit.verify-compliance"
+      file: "commands/verify-compliance.md"
+      description: "Block implementation when the spec is unapproved or tasks touch paths outside policy"
+
+  config:
+    - name: "gatehouse-audit-config.yml"
+      template: "gatehouse-audit-config.yml"
+      description: "Paths to the shared policy and guard (version-controlled)"
+      required: true
+
+hooks:
+  # Mandatory: the agent runs the check before writing any code...
+  before_implement:
+    command: "speckit.gatehouse-audit.verify-compliance"
+    optional: false
+    description: "Verify spec approval and planned file paths against policy"
+  # ...and again afterwards, against the actual diff.
+  after_implement:
+    command: "speckit.gatehouse-audit.verify-compliance"
+    optional: false
+    description: "Verify changed files against policy and spec scope"
+
+tags:
+  - "governance"
+  - "compliance"
+  - "audit"

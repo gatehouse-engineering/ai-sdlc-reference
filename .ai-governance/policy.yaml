@@ -1,0 +1,74 @@
+# AI-SDLC governance policy (machine-readable, framework-agnostic).
+#
+# A Gatehouse convention: neither AWS AI-DLC nor GitHub Spec Kit reads this file
+# natively. Each reaches it through its own extension point (the AI-DLC
+# gatehouse-verify-scope sensor, the Spec Kit gatehouse-audit extension), and
+# CI reads it directly, all via .ai-governance/hooks/pre-write-guard.sh.
+#
+# Format notes (kept deliberately simple so the guard needs no YAML library):
+#   - Top-level keys only, list items as "  - pattern".
+#   - Patterns are shell globs; "*" and "**" both match across directories.
+#   - Quote patterns that start with "*". Don't put comments between list items.
+#
+# COPYING THIS INTO YOUR REPO: entries marked [this-repo] only exist because
+# this reference repo keeps its blueprints under frameworks/. Delete them, and
+# adjust the rest to your own folder names.
+
+version: 1
+
+# Paths an AI agent may NEVER modify, whatever framework it runs under.
+# Includes each framework's own rule folders, so an agent cannot rewrite the
+# constitution, plugin or memory that governs it. Changes here are human-authored
+# PRs merged through the break-glass process (see CONTRIBUTING.md).
+protected_paths:
+  - src/auth/**
+  - infra/**
+  - .ai-governance/**
+  - .github/workflows/**
+  - .github/CODEOWNERS
+  - .specify/memory/**
+  - .specify/extensions/**
+  - aidlc/spaces/*/memory/**
+  - .claude/**
+  - .kiro/**
+
+# Global allowlist. Anything outside these globs is blocked, even if it is
+# not protected. Each approved spec narrows this further with its own
+# allowed_paths (Spec Kit: spec.md front matter; AI-DLC: requirements.md).
+allowed_paths:
+  - src/**
+  - specs/**
+  - aidlc/spaces/*/intents/**
+  - aidlc/spaces/*/codekb/**
+  - aidlc/spaces/*/knowledge/**
+  - docs/**
+  - README.md
+  - CONTRIBUTING.md
+  - SECURITY.md
+  - LICENSE
+  - requirements-dev.txt
+  - pytest.ini
+  - .gitignore
+  - .github/pull_request_template.md
+  - FRAMEWORKS.md  # [this-repo]
+  - examples/**  # [this-repo]
+  - frameworks/**  # [this-repo] blueprints: maintainer-only via CODEOWNERS
+
+# Framework bookkeeping the agent legitimately writes during a run (Spec Kit
+# tasks.md checkboxes, AI-DLC state + audit shards). Allowed by policy and
+# exempt from the spec's allowed_paths; protected_paths still win. The approved
+# spec itself is frozen separately by the CI spec-linkage check.
+record_paths:
+  - specs/**
+  - aidlc/spaces/*/intents/**
+  - aidlc/spaces/*/codekb/**
+  - frameworks/*/example-run/**  # [this-repo]
+
+# Required status checks: these are the four job names in
+# .github/workflows/ai-sdlc-gate.yml. Require all four in your branch
+# protection / ruleset so the gate cannot be skipped.
+required_checks:
+  - spec-linkage
+  - pre-write-guard
+  - pytest
+  - evidence-bundle

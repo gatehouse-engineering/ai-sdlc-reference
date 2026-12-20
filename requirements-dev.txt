@@ -1,0 +1,2 @@
+# Pinned test dependencies for the ai-sdlc-gate pytest job.
+pytest==9.2.0

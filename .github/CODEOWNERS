@@ -1,0 +1,13 @@
+# Code owners: their review is required before merge (enable "Require review from
+# Code Owners" in the main branch ruleset). Later rules override earlier ones.
+
+# Default: everything
+*                           @sammi252
+
+# Governance layer: protected by the guard too, merged only via break-glass
+/.ai-governance/            @sammi252
+/.github/workflows/         @sammi252
+/.github/CODEOWNERS         @sammi252
+
+# Framework blueprints: maintainer-only (enforced by this review requirement)
+/frameworks/                @sammi252

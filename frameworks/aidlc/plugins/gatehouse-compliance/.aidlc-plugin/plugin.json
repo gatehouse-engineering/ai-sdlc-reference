@@ -1,0 +1,17 @@
+{
+  "name": "gatehouse-compliance",
+  "version": "0.1.0",
+  "description": "Gatehouse Engineering compliance pack: binds the shared .ai-governance scope guard to AI-DLC's Code Generation gate as a blocking sensor.",
+  "author": { "name": "Gatehouse Engineering" },
+  "license": "MIT",
+  "repository": "https://github.com/gatehouse-engineering/ai-sdlc-reference",
+  "dependencies": ["core@>=2.12.0"],
+  "aidlc": {
+    "marketplace": "gatehouse-aidlc-plugins",
+    "contributes": {
+      "overlays": "contributions/",
+      "sensors": "sensors/",
+      "tools": "tools/"
+    }
+  }
+}
