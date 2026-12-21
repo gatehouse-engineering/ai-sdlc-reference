@@ -34,11 +34,12 @@ The blueprint has no scope logic of its own. It adapts the shared guard to AI-DL
 
 ```text
 AI-DLC Code Generation gate
-  └─ sensors/aidlc-gatehouse-verify-scope.md        fire_on: gate, blocking
-      └─ tools/verify-scope.sh                       finds the intent's approved requirements.md
-          └─ .ai-governance/hooks/pre-write-guard.sh   ← the same script CI's pre-write-guard job runs
-              ├─ .ai-governance/policy.yaml            protected_paths, allowed_paths, record_paths
-              └─ requirements.md front matter          status: approved, allowed_paths
+  └─ sensors/aidlc-gatehouse-verify-scope.md            fire_on: gate, blocking
+      └─ tools/aidlc-sensor-gatehouse-verify-scope.ts    TS entry point AI-DLC runs, fails closed
+          └─ tools/verify-scope.sh                       finds the intent's approved requirements.md
+              └─ .ai-governance/hooks/pre-write-guard.sh   ← the same script CI's pre-write-guard job runs
+                  ├─ .ai-governance/policy.yaml            protected_paths, allowed_paths, record_paths
+                  └─ requirements.md front matter          status: approved, allowed_paths
 ```
 
 | Shared file | Used by, on the AI-DLC side | How |
@@ -55,8 +56,9 @@ Example: the `SENSOR_FAILED` finding in [`example-run/audit.md`](example-run/aud
 | Path | AI-DLC concept | Purpose |
 |---|---|---|
 | `plugins/gatehouse-compliance/.aidlc-plugin/plugin.json` | Plugin manifest | Name, semver, `core@>=2.12.0` dependency, marketplace key, contributed subtrees |
-| `plugins/gatehouse-compliance/sensors/aidlc-gatehouse-verify-scope.md` | Sensor manifest | Deterministic, `fire_on: gate`, `blocking` |
-| `plugins/gatehouse-compliance/tools/verify-scope.sh` | Sensor worker | Runs the shared guard and prints `{pass, findings, findings_count}` |
+| `plugins/gatehouse-compliance/sensors/aidlc-gatehouse-verify-scope.md` | Sensor manifest | Deterministic, `fire_on: gate`, `blocking`, `command: bun .claude/tools/aidlc-sensor-gatehouse-verify-scope.ts` |
+| `plugins/gatehouse-compliance/tools/aidlc-sensor-gatehouse-verify-scope.ts` | Sensor worker (entry point) | Exports `main(argv)`, runs `verify-scope.sh` and passes its JSON through. Reports `pass: false` if the script can't run |
+| `plugins/gatehouse-compliance/tools/verify-scope.sh` | Sensor logic | Runs the shared guard and prints `{pass, findings, findings_count}`. Also runnable by hand |
 | `plugins/gatehouse-compliance/contributions/construction/code-generation.md` | Contribution (additive) | Binds the sensor to the `code-generation` stage and adds a prose step. Without it the sensor never fires |
 | `aidlc/spaces/default/memory/org.md` | Org rules (space memory) | `Guard Policy: Mode: strict`, change-scope rules, inherited by every stage |
 | `aidlc/spaces/default/knowledge/aidlc-shared/security-standards.md` | Tier 2 team knowledge | Cross-cutting standards loaded by every agent |
@@ -97,23 +99,39 @@ The sensor compares against `origin/main` (override with `BASE_REF`) and include
 
 ## Install into a real project
 
-```bash
-# In your project: copy the shared outer loop
-cp -R ai-sdlc-reference/.ai-governance ai-sdlc-reference/.github .
+1. **Copy the shared outer loop and build the plugin.**
 
-# Validate and test the plugin against your install (AI-DLC CLI)
-aidlc plugin validate frameworks/aidlc/plugins/gatehouse-compliance
-aidlc plugin test frameworks/aidlc/plugins/gatehouse-compliance --install .
-aidlc plugin build claude --plugin-root frameworks/aidlc/plugins/gatehouse-compliance   # or kiro, codex, cursor ...
+   ```bash
+   # In your project: copy the shared outer loop
+   cp -R ai-sdlc-reference/.ai-governance ai-sdlc-reference/.github .
 
-# Space config: merge into your space (don't overwrite your existing org.md)
-cp -R ai-sdlc-reference/frameworks/aidlc/aidlc/spaces/default/knowledge/aidlc-shared aidlc/spaces/default/knowledge/
-```
+   # Validate and test the plugin against your install (AI-DLC CLI)
+   aidlc plugin validate frameworks/aidlc/plugins/gatehouse-compliance
+   aidlc plugin test frameworks/aidlc/plugins/gatehouse-compliance --install .
+   aidlc plugin build claude --plugin-root frameworks/aidlc/plugins/gatehouse-compliance   # or kiro, codex, cursor ...
 
-Then add the `## Guard Policy` and `## Change Scope` sections from `org.md` to your own `aidlc/spaces/default/memory/org.md`.
+   # Space knowledge: merge into your space
+   cp -R ai-sdlc-reference/frameworks/aidlc/aidlc/spaces/default/knowledge/aidlc-shared aidlc/spaces/default/knowledge/
+   ```
+
+   `plugin validate` and `plugin test` don't run the sensor itself. Confirm it fires with
+   `aidlc engine sensor fire gatehouse-verify-scope --stage code-generation --output-path <file>`.
+
+2. **Required: add the `## Guard Policy` and `## Change Scope` sections to your `org.md`.**
+   Copy them from [`org.md`](aidlc/spaces/default/memory/org.md) into your own
+   `aidlc/spaces/default/memory/org.md` (merge, don't overwrite). Without `## Change Scope`,
+   the agent won't write `status: approved` and `allowed_paths` into `requirements.md`, and
+   the sensor blocks every Code Generation gate with "not status: approved".
+
+3. **Required: merge the AI-DLC install and the plugin to `main` before the first run.**
+   The sensor treats every file that differs from `origin/main`, plus every untracked file,
+   as the agent's change. A fresh AI-DLC install adds about 400 files under `.claude/` and
+   `aidlc/spaces/*/memory/`, which are protected paths, so the first gate blocks before the
+   agent has written anything. For local testing without merging, commit them on a branch
+   and run with `BASE_REF=HEAD`.
 
 ## Caveats
 
-- **Draft sensor.** Upstream sensor workers are Bun/TypeScript modules. If your install only runs TS workers, wrap `verify-scope.sh` in a one-line `.ts` worker. Confirm with `aidlc engine sensor fire gatehouse-verify-scope --stage code-generation --output-path <file>`.
+- **Bun is required.** AI-DLC 2.12.0 only runs sensors that are TypeScript files named `aidlc-sensor-<id>.ts` exporting `main(argv)`, so the sensor `command` is `bun .claude/tools/aidlc-sensor-gatehouse-verify-scope.ts`. A `bash` command fails the gate with `manifest command lacks a .ts script`. The `.ts` file only wraps `verify-scope.sh`, which still needs `bash` and `git`.
 - **Harness path.** Claude Code is the default: the sensor `command` uses `.claude/tools/`. For Kiro, change it to `.kiro/tools/`, and use the matching folder for other harnesses.
 - **Directory layout.** `plugins/` and `aidlc/spaces/` sit under `frameworks/aidlc/` here for readability. In a real project, `aidlc/` is at the repo root and the plugin lives in its own repo.

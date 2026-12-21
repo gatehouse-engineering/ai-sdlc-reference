@@ -28,7 +28,8 @@ guard=".ai-governance/hooks/pre-write-guard.sh"
 
 # Locate the intent's approved requirements (the AI-DLC spec carrying allowed_paths).
 # GATEHOUSE_SPEC overrides the lookup (handy for local demos and tests).
-intent=$(sed -nE 's#^(.*/intents/[^/]+)/.*#\1#p' <<<"$out")
+intent=""
+[[ "$out" =~ ^(.*/intents/[^/]+)/ ]] && intent="${BASH_REMATCH[1]}"
 spec="${GATEHOUSE_SPEC:-}"
 if [[ -z "$spec" && -n "$intent" ]]; then
   spec=$(find "$intent" -name requirements.md -path '*requirements-analysis*' | head -n1)
@@ -42,6 +43,6 @@ changed=$( { git diff --name-only "${BASE_REF:-origin/main}" 2>/dev/null; git ls
 
 result=$(bash "$guard" --spec "$spec" $changed 2>&1) && json true
 findings=()
-while IFS= read -r line; do findings+=("$line"); done < <(grep '^BLOCKED' <<<"$result")
-[[ ${#findings[@]} -gt 0 ]] || findings=("guard failed: $(tail -n1 <<<"$result")")
+while IFS= read -r line; do findings+=("$line"); done < <(printf '%s\n' "$result" | grep '^BLOCKED')
+[[ ${#findings[@]} -gt 0 ]] || findings=("guard failed: ${result##*$'\n'}")
 json false "${findings[@]}"
