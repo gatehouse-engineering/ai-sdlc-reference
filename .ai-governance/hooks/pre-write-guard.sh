@@ -17,10 +17,12 @@ yaml_list() {
     f && /^[[:space:]]*- / {sub(/^[[:space:]]*- /,""); sub(/[[:space:]]+#.*/,""); gsub(/"/,""); print; next}
     f {f=0}' "$1"
 }
-# Succeeds if $1 matches any glob read from stdin. Unquoted RHS = pattern match.
+# Succeeds if $1 matches any glob in the newline-separated list $2. Unquoted RHS = pattern match.
+# Lists are read via process substitution, not here-strings: a here-string needs a temp
+# file, and if one can't be created the loop silently doesn't run (a fail-open).
 matches_any() {
   local pat
-  while IFS= read -r pat; do [[ -n "$pat" && "$1" == $pat ]] && return 0; done
+  while IFS= read -r pat; do [[ -n "$pat" && "$1" == $pat ]] && return 0; done < <(printf '%s\n' "$2")
   return 1
 }
 
@@ -36,13 +38,13 @@ if [[ -n "$SPEC" ]]; then scope=$(yaml_list "$SPEC" allowed_paths); fi
 violations=0
 while IFS= read -r f; do
   [[ -z "$f" ]] && continue
-  if matches_any "$f" <<<"$protected"; then reason="protected path"
-  elif matches_any "$f" <<<"$records"; then echo "ok       $f  (framework record)"; continue
-  elif ! matches_any "$f" <<<"$allowed"; then reason="outside policy allowed_paths"
-  elif [[ -n "$SPEC" ]] && ! matches_any "$f" <<<"$scope"; then reason="outside spec scope ($SPEC)"
+  if matches_any "$f" "$protected"; then reason="protected path"
+  elif matches_any "$f" "$records"; then echo "ok       $f  (framework record)"; continue
+  elif ! matches_any "$f" "$allowed"; then reason="outside policy allowed_paths"
+  elif [[ -n "$SPEC" ]] && ! matches_any "$f" "$scope"; then reason="outside spec scope ($SPEC)"
   else echo "ok       $f"; continue; fi
   echo "BLOCKED  $f  [$reason]"; violations=$((violations + 1))
-done <<<"$files"
+done < <(printf '%s\n' "$files") || { echo "pre-write-guard: could not read the changed-file list" >&2; exit 1; }
 
 if [[ $violations -gt 0 ]]; then echo "pre-write-guard: $violations violation(s)" >&2; exit 1; fi
 echo "pre-write-guard: all changed paths within policy"
