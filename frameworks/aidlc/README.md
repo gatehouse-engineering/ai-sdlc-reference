@@ -64,6 +64,7 @@ Example: the `SENSOR_FAILED` finding in [`example-run/audit.md`](example-run/aud
 | `aidlc/spaces/default/knowledge/aidlc-shared/security-standards.md` | Tier 2 team knowledge | Cross-cutting standards loaded by every agent |
 | `example-run/requirements.md` | Requirements Analysis output | The approved "spec", carrying the governance header (`status`, `allowed_paths`) |
 | `example-run/aidlc-state.md` | Intent state file | Sample state, with Guard Policy strict and build-and-test awaiting approval |
+| `E2E-TEST.md` | Walkthrough | Step-by-step real AI-DLC run that shows the gate passing, then blocking |
 | `example-run/audit.md` | Audit shards (excerpt) | Gate approvals, the sensor **failing** on an `src/auth/` edit, and a developer's logged override, which CI then catches ([blocked PR](../../examples/pr-blocked-example.md)) |
 
 The plugin is **strict-additive**. It never edits AI-DLC `core/`, only adds a sensor and a contribution, so upgrades stay clean.
@@ -97,6 +98,8 @@ rm -rf src/auth
 
 The sensor compares against `origin/main` (override with `BASE_REF`) and includes uncommitted and untracked files.
 
+To run a full AI-DLC workflow with the plugin installed and watch the gate pass and block, follow the [end-to-end test](E2E-TEST.md).
+
 ## Install into a real project
 
 1. **Copy the shared outer loop and build the plugin.**
@@ -127,8 +130,10 @@ The sensor compares against `origin/main` (override with `BASE_REF`) and include
    The sensor treats every file that differs from `origin/main`, plus every untracked file,
    as the agent's change. A fresh AI-DLC install adds about 400 files under `.claude/` and
    `aidlc/spaces/*/memory/`, which are protected paths, so the first gate blocks before the
-   agent has written anything. For local testing without merging, commit them on a branch
-   and run with `BASE_REF=HEAD`.
+   agent has written anything. For local testing without merging, commit them on a branch,
+   tag that commit (`git tag aidlc-base`) and start the agent with `BASE_REF=aidlc-base`.
+   Don't use `BASE_REF=HEAD`: it moves with every commit, so anything the agent commits
+   would no longer be checked.
 
 ## Caveats
 

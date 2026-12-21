@@ -72,6 +72,8 @@ pip install -r requirements-dev.txt && pytest                       # 2 passing 
 frameworks/spec-kit/.specify/extensions/gatehouse-audit/scripts/check-policy.sh frameworks/spec-kit/example-run
 ```
 
+To see the in-session gate work in a real AI-DLC run, follow the [AI-DLC end-to-end test](frameworks/aidlc/E2E-TEST.md).
+
 To open an implementation PR, put a line like `Spec: frameworks/spec-kit/example-run/spec.md` in the description.
 The PR template includes it. PRs that only change Markdown are docs-only, so spec linkage shows as N/A, and they still run the guard and need human review.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full flow.
